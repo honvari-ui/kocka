@@ -1,0 +1,80 @@
+/* fredoka-latin-ext-500-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(fonts/fredoka-latin-ext-500-normal.woff2) format('woff2');
+}
+/* fredoka-latin-500-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(fonts/fredoka-latin-500-normal.woff2) format('woff2');
+}
+/* fredoka-latin-ext-600-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/fredoka-latin-ext-600-normal.woff2) format('woff2');
+}
+/* fredoka-latin-600-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/fredoka-latin-600-normal.woff2) format('woff2');
+}
+/* fredoka-latin-ext-700-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/fredoka-latin-ext-700-normal.woff2) format('woff2');
+}
+/* fredoka-latin-700-normal */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/fredoka-latin-700-normal.woff2) format('woff2');
+}
+/* nunito-latin-ext-400-normal */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/nunito-latin-ext-400-normal.woff2) format('woff2');
+}
+/* nunito-latin-400-normal */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/nunito-latin-400-normal.woff2) format('woff2');
+}
+/* nunito-latin-ext-700-normal */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/nunito-latin-ext-700-normal.woff2) format('woff2');
+}
+/* nunito-latin-700-normal */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/nunito-latin-700-normal.woff2) format('woff2');
+}

@@ -1,0 +1,48 @@
+/* archivo-latin-ext-400-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/archivo-latin-ext-400-normal.woff2) format('woff2');
+}
+/* archivo-latin-400-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/archivo-latin-400-normal.woff2) format('woff2');
+}
+/* archivo-latin-ext-600-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/archivo-latin-ext-600-normal.woff2) format('woff2');
+}
+/* archivo-latin-600-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/archivo-latin-600-normal.woff2) format('woff2');
+}
+/* archivo-latin-ext-800-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(fonts/archivo-latin-ext-800-normal.woff2) format('woff2');
+}
+/* archivo-latin-800-normal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(fonts/archivo-latin-800-normal.woff2) format('woff2');
+}

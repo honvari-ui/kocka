@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#141414"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Kockamegoldó</title>
+<link href="fonts.css" rel="stylesheet">
+<style>
+/* VOICE: játékos, de pontos szerszám. IDEA: a kocka hálója mint munkalap.
+   PICTURE: a kiterített háló + izometrikus kocka a lépésekhez.
+   COLOUR and TYPE: tiszta fehér/szén alap, a hat kockaszín mint egyetlen színes réteg; Archivo.
+   LAYOUT: egy oszlop, három lépés: fotó, ellenőrzés, megoldás. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#a8a8a8);--line:light-dark(#e3e3e3,#2c2c2c);--card:light-dark(#f5f5f3,#1d1d1d);--acc:#ff5800;--body:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}h2{font-size:22px;font-weight:800}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px);max-width:980px;margin:0 auto}
+.mut{color:var(--mut);font-size:14px}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(32px,6vw,48px);font-weight:800}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:72px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="band"><div><h1>Kockamegoldó</h1><div class="mut">Fotózd le, ellenőrizd, és kövesd a lépéseket.</div></div>
+<div class="seg" role="group" aria-label="Kocka mérete"><button id="n2">2×2</button><button id="n3">3×3</button></div></header>
+
+<style>
+.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(max-width:600px){.faces{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fc{background:var(--card);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fc b{font-size:15px}.fc p{margin:0;font-size:13px;color:var(--mut);flex:1}
+.fc .mini{display:grid;gap:2px;width:54px;aspect-ratio:1}.fc .mini i{border-radius:2px;background:var(--line)}
+.fc .ok{color:#009e60;font-size:13px;font-weight:600}
+</style>
+<section class="band"><h2>1. Fotózd le a hat oldalt</h2>
+<div class="mut">Válassz egy felső és egy elülső oldalt (pl. fehér felül, zöld elöl), és végig ebből a tartásból indulj. A fotón az oldal töltse ki a kép közepét, egyenletes fényben, vaku nélkül.</div>
+<div class="faces" id="faces"></div>
+<input type="file" id="file" accept="image/*" capture="environment" hidden>
+</section>
+
+<style>
+#ed{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:9;flex-direction:column;padding:12px;gap:10px;align-items:center;justify-content:center}
+#ed.on{display:flex}#ed canvas{max-width:100%;max-height:62vh;touch-action:none;border-radius:8px;background:#000}
+#ed .row{justify-content:center;color:#fff}#ed button{background:#fff;color:#111;border-color:#fff}#ed button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#ed input[type=range]{width:min(320px,70vw);accent-color:var(--acc)}
+</style>
+<div id="ed" role="dialog" aria-label="Rács igazítása"><div style="color:#fff;font-weight:600;text-align:center" id="edT"></div>
+<canvas id="cv"></canvas>
+<div class="row"><label for="sz">Rács mérete</label><input type="range" id="sz" min="15" max="100" value="70"></div>
+<div class="row" style="font-size:13px;color:#ccc">Húzd a rácsot az ujjaddal, hogy a matricákra essen.</div>
+<div class="row"><button id="edX">Mégse</button><button id="edR">Új fotó</button><button class="pri" id="edOk">Kész</button></div></div>
+
+<style>
+.pal{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.sw{display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:14px}
+.sw i{width:26px;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.25)}.sw[aria-pressed=true]{border-color:var(--ink)}
+.sw .bad{color:#c41e3a}
+.net{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:520px}
+.face{display:grid;gap:3px;padding:4px;background:var(--body);border-radius:8px;aspect-ratio:1}
+.face button{all:unset;border-radius:4px;cursor:pointer;position:relative;aspect-ratio:1;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.face button:focus-visible{outline:3px solid var(--acc)}
+.face button.raw::after{content:'?';position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:rgba(0,0,0,.5);font-size:12px}
+.face button.ctr::before{content:'';position:absolute;inset:38%;border-radius:50%;background:rgba(0,0,0,.18)}
+.fl{font-size:11px;color:var(--mut);text-align:center}
+#msg{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--card);display:none}#msg.on{display:block}#msg.err{background:#c41e3a22;color:light-dark(#8a0f24,#ff9aa8)}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><h2>2. Ellenőrizd a színeket</h2>
+<div class="mut">Hasonlítsd össze a hálót a kockával. Ha egy matrica rossz, válassz színt lent, és koppints a matricára. Fotók nélkül, kézzel is kitöltheted.</div>
+<div class="pal" id="pal"></div>
+<div class="net" id="net"></div>
+<div class="row" style="margin-top:14px"><button id="rec">Felismerés újra</button><button id="clr">Törlés</button><button id="demo">Demó keverés</button></div>
+</section>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:center;margin-top:16px}
+@media(max-width:600px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.now{grid-column:1/-1}}
+.iso{text-align:center}.iso svg{width:100%;max-width:220px;height:auto}
+.now .mv{font-size:clamp(56px,12vw,88px);font-weight:800;line-height:1;color:var(--acc)}
+.now .ex{font-size:17px;margin:6px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.chips button{min-height:40px;min-width:48px;padding:0 10px;border-width:1px;font-weight:800}
+.chips button.done{opacity:.35}.chips button.cur{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><h2>3. Megoldás</h2>
+<div class="mut">A lépéseket ugyanabból a tartásból kell végrehajtani, amelyből fotóztál. A fehér nyíl mutatja a forgatás irányát, a „Következő” gomb pedig lejátssza a forgatást. A „Mutasd újra” megismétli.</div>
+<div class="row" style="margin-top:12px"><button class="pri" id="go">Megoldás keresése</button></div>
+<div id="msg" role="status"></div>
+<div id="sol" hidden>
+<div class="stage"><div class="iso"><svg id="isoA"></svg><div class="fl">Elölről: felső, elülső, jobb</div></div>
+<div class="iso"><svg id="isoB"></svg><div class="fl">Hátulról-alulról: bal, hátsó, alsó</div></div>
+<div class="now"><div class="mut" id="cnt"></div><div class="mv" id="mv"></div><div class="ex" id="ex"></div>
+<div class="row"><button id="prev">Vissza</button><button id="again">Mutasd újra</button><button class="pri" id="next">Következő</button><button id="rst">Elejére</button></div></div></div>
+<div class="chips" id="chips"></div></div>
+</section>
+<footer class="band mut" style="font-size:13px">A 3×3-as megoldás Kociemba kétfázisú algoritmusával készül (cube.js), és általában 22 lépésnél rövidebb. A 2×2-es megoldás optimális, legfeljebb 11 lépés. A narancsot és a pirosat a fotók alapján nehéz megkülönböztetni, ezért ezeket érdemes ellenőrizni.</footer>
+<script src="lib/cube.js"></script>
+<script src="lib/solve.js"></script>
+<script>{
+const FACES='URFDLB';
+const geomCache={};
+function geom(N){
+  if(geomCache[N])return geomCache[N];
+  const K=N-1,pos=[],nrm=[];
+  const NV={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+  for(const f of FACES)for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const a=-K+2*c,b=K-2*r;let p;
+    switch(f){case'U':p=[a,N,-K+2*r];break;case'D':p=[a,-N,K-2*r];break;case'F':p=[a,b,N];break;
+      case'B':p=[-a,b,-N];break;case'R':p=[N,b,K-2*c];break;default:p=[-N,b,-K+2*c];}
+    pos.push(p);nrm.push(NV[f]);}
+  const map=new Map(pos.map((p,i)=>[p.join(','),i]));
+  const rot={U:p=>p[1]>=K?[-p[2],p[1],p[0]]:null,D:p=>p[1]<=-K?[p[2],p[1],-p[0]]:null,
+    R:p=>p[0]>=K?[p[0],p[2],-p[1]]:null,L:p=>p[0]<=-K?[p[0],-p[2],p[1]]:null,
+    F:p=>p[2]>=K?[p[1],-p[0],p[2]]:null,B:p=>p[2]<=-K?[-p[1],p[0],p[2]]:null};
+  const to={},layer={};
+  for(const f of FACES){to[f]=pos.map((p,i)=>{const q=rot[f](p);return q?map.get(q.join(',')):i});
+    layer[f]=pos.map(p=>!!rot[f](p));}
+  return geomCache[N]={pos,nrm,to,layer,K};
+}
+function applyMove(st,N,mv){
+  const g=geom(N),f=mv[0],k=mv[1]==='2'?2:mv[1]==="'"?3:1;let s=st.slice();
+  for(let t=0;t<k;t++){const n=s.slice();g.to[f].forEach((j,i)=>n[j]=s[i]);s=n;}
+  return s;
+}
+function parseMoves(str){return str.trim()?str.trim().split(/\s+/):[]}
+
+// facelet tables (3x3 numbering 1..9 per face)
+const C3=[['U9','R1','F3'],['U7','F1','L3'],['U1','L1','B3'],['U3','B1','R3'],['D3','F9','R7'],['D1','L9','F7'],['D7','B9','L7'],['D9','R9','B7']];
+const E3=[['U6','R2'],['U8','F2'],['U4','L2'],['U2','B2'],['D6','R8'],['D2','F8'],['D4','L8'],['D8','B8'],['F6','R4'],['F4','L6'],['B6','L4'],['B4','R6']];
+const CC=['URF','UFL','ULB','UBR','DFR','DLF','DBL','DRB'],EC=['UR','UF','UL','UB','DR','DF','DL','DB','FR','FL','BL','BR'];
+function fIdx(N,s){const f=FACES.indexOf(s[0]),n=+s[1];
+  if(N===3)return f*9+n-1;return f*4+{1:0,3:1,7:2,9:3}[n];}
+function parity(a){let p=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)if(a[i]>a[j])p^=1;return p}
+// letters: array of face letters per sticker. returns {cp,co,ep,eo} or {err}
+function toCubies(L,N){
+  const cp=[],co=[];
+  for(const pos of C3){const l=pos.map(s=>L[fIdx(N,s)]);
+    const o=l.findIndex(x=>x==='U'||x==='D');if(o<0)return{err:'Van egy sarokkocka, amelyen nincs se felső, se alsó szín.'};
+    const a=l[(o+1)%3],b=l[(o+2)%3];const j=CC.findIndex(c=>c[1]===a&&c[2]===b&&c[0]===l[o]);
+    if(j<0)return{err:'Lehetetlen színkombinációjú sarokkocka: '+l.join('-')+'.'};cp.push(j);co.push(o);}
+  if(new Set(cp).size<8)return{err:'Egy sarokkocka kétszer szerepel – valamelyik matrica rossz.'};
+  if(co.reduce((a,b)=>a+b,0)%3)return{err:'Egy sarokkocka el van csavarva (lehetetlen állás) – valószínűleg egy matrica rossz színű.'};
+  if(N===2)return{cp,co};
+  const ep=[],eo=[];
+  for(const pos of E3){const l=pos.map(s=>L[fIdx(N,s)]);let j=EC.findIndex(e=>e[0]===l[0]&&e[1]===l[1]),o=0;
+    if(j<0){j=EC.findIndex(e=>e[0]===l[1]&&e[1]===l[0]);o=1}
+    if(j<0)return{err:'Lehetetlen színkombinációjú élkocka: '+l.join('-')+'.'};ep.push(j);eo.push(o);}
+  if(new Set(ep).size<12)return{err:'Egy élkocka kétszer szerepel – valamelyik matrica rossz.'};
+  if(eo.reduce((a,b)=>a+b,0)%2)return{err:'Egy élkocka meg van fordítva (lehetetlen állás).'};
+  if(parity(cp)!==parity(ep))return{err:'Paritáshiba: két kocka fel van cserélve (lehetetlen állás).'};
+  return{cp,co,ep,eo};
+}
+// colors -> face letters. returns {letters} or {err}
+function colorsToLetters(st,N){
+  const cnt=Array(6).fill(0);for(const c of st){if(c<0)return{err:'Még van kitöltetlen matrica.'};cnt[c]++}
+  if(cnt.some(c=>c!==N*N))return{err:'Minden színből pontosan '+N*N+' matrica kell.'};
+  const letter={};
+  if(N===3){for(let f=0;f<6;f++){const c=st[f*9+4];if(letter[c])return{err:'Két lap közepe azonos színű.'};letter[c]=FACES[f]}}
+  else{
+    const co=Array.from({length:6},()=>Array(6).fill(0));
+    for(const pos of C3){const cs=pos.map(s=>st[fIdx(2,s)]);
+      if(new Set(cs).size<3)return{err:'Egy sarokkockán kétszer szerepel ugyanaz a szín.'};
+      for(const a of cs)for(const b of cs)co[a][b]=1;}
+    const opp=c=>{const o=[0,1,2,3,4,5].filter(d=>d!==c&&!co[c][d]);return o.length===1?o[0]:-1};
+    const d=st[fIdx(2,'D7')],b=st[fIdx(2,'B9')],l=st[fIdx(2,'L7')];
+    const u=opp(d),f=opp(b),r=opp(l);
+    if(u<0||f<0||r<0)return{err:'Nem állapítható meg, melyik szín melyikkel szemközti – valamelyik matrica rossz.'};
+    Object.assign(letter,{[u]:'U',[d]:'D',[f]:'F',[b]:'B',[r]:'R',[l]:'L'});
+    if(Object.keys(letter).length<6)return{err:'Ellentmondásos színek.'};
+  }
+  return{letters:st.map(c=>letter[c])};
+}
+// 2x2 optimal solver (DBL fixed, U/R/F moves)
+const MV={U:{cp:[3,0,1,2,4,5,6,7],co:[0,0,0,0,0,0,0,0]},R:{cp:[4,1,2,0,7,5,6,3],co:[2,0,0,1,1,0,0,2]},F:{cp:[1,5,2,3,0,4,6,7],co:[1,2,0,0,2,1,0,0]}};
+const P7=[0,1,2,3,4,5,7];
+let T2=null;
+function enc2(cp,co){const v=P7.map(i=>cp[i]===7?6:cp[i]);let pi=0;
+  for(let i=0;i<7;i++){let s=0;for(let j=i+1;j<7;j++)if(v[j]<v[i])s++;pi=pi*(7-i)+s}
+  let oi=0;for(let i=0;i<6;i++)oi=oi*3+co[P7[i]];return[pi,oi]}
+function dec2(pi,oi){const d=[];for(let i=6;i>=0;i--){d[i]=pi%(7-i);pi=Math.floor(pi/(7-i))}
+  const av=[0,1,2,3,4,5,6],v=d.map(x=>av.splice(x,1)[0]);const cp=Array(8),co=Array(8).fill(0);
+  P7.forEach((p,i)=>cp[p]=v[i]===6?7:v[i]);cp[6]=6;let s=0;
+  for(let i=5;i>=0;i--){co[P7[i]]=oi%3;s+=oi%3;oi=Math.floor(oi/3)}co[7]=(3-s%3)%3;return{cp,co}}
+function mul(a,b){return{cp:b.cp.map(x=>a.cp[x]),co:b.cp.map((x,i)=>(a.co[x]+b.co[i])%3)}}
+function init2(){
+  if(T2)return T2;const NP=5040,NO=729,pm=new Uint16Array(NP*3),om=new Uint16Array(NO*3),ms=[MV.U,MV.R,MV.F];
+  for(let p=0;p<NP;p++){const c=dec2(p,0);ms.forEach((m,f)=>pm[p*3+f]=enc2(mul(c,m).cp,c.co)[0])}
+  for(let o=0;o<NO;o++){const c=dec2(0,o);ms.forEach((m,f)=>om[o*3+f]=enc2(c.cp,mul(c,m).co)[1])}
+  const dist=new Uint8Array(NP*NO).fill(255),q=new Uint32Array(NP*NO);let h=0,t=0;dist[0]=0;q[t++]=0;
+  while(h<t){const s=q[h++],p=(s/NO)|0,o=s%NO,d=dist[s]+1;
+    for(let f=0;f<3;f++){let p1=p,o1=o;for(let k=0;k<3;k++){p1=pm[p1*3+f];o1=om[o1*3+f];const n=p1*NO+o1;
+      if(dist[n]===255){dist[n]=d;q[t++]=n}}}}
+  return T2={pm,om,dist,NO};
+}
+function solve2(cp,co){
+  const{pm,om,dist,NO}=init2();let[p,o]=enc2(cp,co);const out=[];
+  while(dist[p*NO+o]>0){const d=dist[p*NO+o];let done=false;
+    for(let f=0;f<3&&!done;f++){let p1=p,o1=o;for(let k=0;k<3;k++){p1=pm[p1*3+f];o1=om[o1*3+f];
+      if(dist[p1*NO+o1]===d-1){out.push('URF'[f]+['',"2","'"][k]);p=p1;o=o1;done=true;break}}}
+    if(!done)return null;}
+  return out;
+}
+const PAL=[{n:'fehér',h:'#f4f4f4',rgb:[225,225,225]},{n:'sárga',h:'#ffd500',rgb:[220,210,40]},{n:'piros',h:'#c41e3a',rgb:[190,30,40]},
+ {n:'narancs',h:'#ff5800',rgb:[245,115,30]},{n:'kék',h:'#0051ba',rgb:[20,70,190]},{n:'zöld',h:'#009e60',rgb:[20,160,80]}];
+const FN={U:'Felső',R:'Jobb',F:'Elülső',D:'Alsó',L:'Bal',B:'Hátsó'};
+const ORDER=[['F','Az alaptartás: tartsd szemből, felső oldal felül.'],['R','Fordítsd a kockát egy negyedet balra (a jobb oldal kerül elénk), felső oldal továbbra is felül.'],
+ ['B','Még egy negyed fordulat balra, ugyanígy.'],['L','Még egy negyed fordulat balra, ugyanígy.'],
+ ['U','Vissza az alaptartásba, majd billentsd magad felé: a felső oldal néz rád, az elülső oldal a kép alján legyen.'],
+ ['D','Az alaptartásból billentsd el magadtól: az alsó oldal néz rád, az elülső oldal a kép tetején legyen.']];
+const $=id=>document.getElementById(id);
+let N=3,st=[],raw=[],man=[],brush=0,editF=-1,img=null,grid=null,sol=null,step=0,cubeReady=false;
+function reset(n){N=n;const T=6*N*N;st=Array(T).fill(-1);raw=Array(T).fill(null);man=Array(T).fill(false);sol=null;$('sol').hidden=true;msg('');render();save()}
+function save(){try{localStorage.setItem('kocka',JSON.stringify({N,st,raw,man}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('kocka'));if(d&&(d.N===2||d.N===3)&&d.st.length===6*d.N*d.N){({N,st,raw,man}=d);return true}}catch(e){}return false}
+const toHex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+function render(){
+  $('n2').setAttribute('aria-pressed',N===2);$('n3').setAttribute('aria-pressed',N===3);
+  const NN=N*N,col=i=>st[i]>=0?PAL[st[i]].h:raw[i]?toHex(raw[i]):'transparent';
+  $('faces').innerHTML=ORDER.map(([f,t],k)=>{const fi=FACES.indexOf(f),has=raw.slice(fi*NN,fi*NN+NN).some(Boolean);
+    return `<div class="fc"><div class="row" style="justify-content:space-between"><b>${k+1}. ${FN[f]} (${f})</b>
+    <div class="mini" style="grid-template-columns:repeat(${N},1fr)">${Array.from({length:NN},(_,i)=>`<i style="background:${col(fi*NN+i)}"></i>`).join('')}</div></div>
+    <p>${t}</p>${has?'<span class="ok">Fotó kész</span>':''}<button data-f="${fi}" class="${has?'':'pri'}">${has?'Új fotó':'Fotó'}</button></div>`}).join('');
+  const cnt=Array(6).fill(0);st.forEach(c=>c>=0&&cnt[c]++);
+  $('pal').innerHTML=PAL.map((p,i)=>`<button class="sw" data-c="${i}" aria-pressed="${i===brush}"><i style="background:${p.h}"></i>${p.n} <span class="${cnt[i]>NN?'bad':''}">${cnt[i]}/${NN}</span></button>`).join('');
+  const pos={U:[1,2],L:[2,1],F:[2,2],R:[2,3],B:[2,4],D:[3,2]};
+  $('net').innerHTML=FACES.split('').map((f,fi)=>`<div style="grid-row:${pos[f][0]};grid-column:${pos[f][1]}"><div class="face" style="grid-template-columns:repeat(${N},1fr)">${
+    Array.from({length:NN},(_,i)=>{const j=fi*NN+i;return `<button data-s="${j}" aria-label="${FN[f]} ${i+1}" class="${st[j]<0&&raw[j]?'raw':''} ${N===3&&i===4?'ctr':''}" style="background:${st[j]>=0?PAL[st[j]].h:raw[j]?toHex(raw[j]):'var(--line)'}"></button>`}).join('')}</div><div class="fl">${FN[f]}</div></div>`).join('');
+}
+function msg(t,err){const m=$('msg');m.textContent=t;m.className=t?('on'+(err?' err':'')):''}
+// ---- color science
+function lab([r,g,b]){const f=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;r=f(r);g=f(g);b=f(b);
+  let x=(r*.4124+g*.3576+b*.1805)/.95047,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.08883;
+  const h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=h(x);y=h(y);z=h(z);return[116*y-16,500*(x-y),200*(y-z)]}
+const dist=(a,b)=>Math.hypot((a[0]-b[0])*.55,a[1]-b[1],a[2]-b[2]);
+function classify(){
+  const NN=N*N,items=[];raw.forEach((r,i)=>r&&!man[i]&&items.push(i));if(!items.length)return;
+  const full=raw.every(Boolean)&&!man.some(Boolean),L={};raw.forEach((r,i)=>r&&(L[i]=lab(r)));
+  let means,label=[0,1,2,3,4,5],fixed={};
+  const centers=FACES.split('').map((_,f)=>f*NN+4);
+  if(N===3&&centers.every(c=>raw[c])){means=centers.map(c=>L[c]);
+    const pairs=[];means.forEach((m,k)=>PAL.forEach((p,c)=>pairs.push([dist(m,lab(p.rgb)),k,c])));pairs.sort((a,b)=>a[0]-b[0]);
+    const uk=new Set,uc=new Set;label=[];for(const[,k,c]of pairs)if(!uk.has(k)&&!uc.has(c)){label[k]=c;uk.add(k);uc.add(c)}
+    centers.forEach((c,k)=>fixed[c]=k);}
+  else means=PAL.map(p=>lab(p.rgb));
+  let asg={};
+  for(let it=0;it<5;it++){asg={};const cap=Array(6).fill(full?NN:1e9);
+    for(const i in fixed)if(L[i]){asg[i]=fixed[i];cap[fixed[i]]--}
+    const pr=[];items.forEach(i=>{if(asg[i]===undefined)means.forEach((m,k)=>pr.push([dist(L[i],m),i,k]))});pr.sort((a,b)=>a[0]-b[0]);
+    for(const[,i,k]of pr)if(asg[i]===undefined&&cap[k]>0){asg[i]=k;cap[k]--}
+    means=means.map((m,k)=>{const v=items.filter(i=>asg[i]===k).map(i=>L[i]);return v.length?[0,1,2].map(d=>v.reduce((s,x)=>s+x[d],0)/v.length):m});}
+  items.forEach(i=>{if(asg[i]!==undefined)st[i]=label[asg[i]]});
+}
+// ---- photo editor
+const cv=$('cv'),cx=cv.getContext('2d',{willReadFrequently:true});let pix=null;
+function openEd(f,file){const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height));
+  cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cx.drawImage(im,0,0,cv.width,cv.height);pix=cx.getImageData(0,0,cv.width,cv.height);img=im;
+  URL.revokeObjectURL(u);editF=f;grid={x:cv.width/2,y:cv.height/2};$('sz').value=70;$('edT').textContent=FN[FACES[f]]+' oldal';$('ed').classList.add('on');drawEd()};
+  im.onerror=()=>msg('A képet nem sikerült megnyitni.',true);im.src=u}
+function cells(){const s=Math.min(cv.width,cv.height)*$('sz').value/100,c=s/N,out=[];
+  for(let r=0;r<N;r++)for(let k=0;k<N;k++)out.push([grid.x-s/2+c*(k+.5),grid.y-s/2+c*(r+.5),c]);return{s,c,out}}
+function sample(x,y,c){const h=c*.22,R=[],G=[],B=[];
+  for(let yy=Math.max(0,y-h|0);yy<Math.min(cv.height,y+h);yy+=2)for(let xx=Math.max(0,x-h|0);xx<Math.min(cv.width,x+h);xx+=2){const o=(yy*cv.width+(xx|0))*4;R.push(pix.data[o]);G.push(pix.data[o+1]);B.push(pix.data[o+2])}
+  const md=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]||0};return[md(R),md(G),md(B)]}
+function drawEd(){cx.putImageData(pix,0,0);const{s,c,out}=cells(),x0=grid.x-s/2,y0=grid.y-s/2;
+  cx.fillStyle='rgba(0,0,0,.45)';cx.beginPath();cx.rect(0,0,cv.width,cv.height);cx.rect(x0+s,y0,-s,s);cx.fill('evenodd');
+  cx.strokeStyle='#fff';cx.lineWidth=Math.max(2,cv.width/300);for(let i=0;i<=N;i++){cx.beginPath();cx.moveTo(x0+i*c,y0);cx.lineTo(x0+i*c,y0+s);cx.moveTo(x0,y0+i*c);cx.lineTo(x0+s,y0+i*c);cx.stroke()}
+  out.forEach(([x,y])=>{const col=sample(x,y,c);cx.fillStyle=toHex(col);cx.beginPath();cx.arc(x,y,c*.14,0,7);cx.fill();cx.stroke()})}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,g:{...grid}}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const k=cv.width/cv.getBoundingClientRect().width;grid.x=drag.g.x+(e.clientX-drag.x)*k;grid.y=drag.g.y+(e.clientY-drag.y)*k;drawEd()});
+cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+$('sz').addEventListener('input',drawEd);
+$('edX').onclick=()=>$('ed').classList.remove('on');
+$('edR').onclick=()=>{$('ed').classList.remove('on');$('file').click()};
+$('edOk').onclick=()=>{const{c,out}=cells(),NN=N*N;out.forEach(([x,y],i)=>{const j=editF*NN+i;raw[j]=sample(x,y,c);man[j]=false;st[j]=-1});
+  $('ed').classList.remove('on');classify();sol=null;$('sol').hidden=true;render();save()};
+$('faces').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;editF=+b.dataset.f;$('file').value='';$('file').click()});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)openEd(editF,f)});
+// ---- editing
+$('pal').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){brush=+b.dataset.c;render()}});
+$('net').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const j=+b.dataset.s;st[j]=brush;man[j]=true;sol=null;$('sol').hidden=true;render();save()});
+$('rec').onclick=()=>{if(!raw.some(Boolean))return msg('Még nincs fotó, amiből felismerhetném a színeket.',true);man.fill(false);classify();render();save();msg('')};
+$('clr').onclick=()=>reset(N);
+$('demo').onclick=()=>{const map=[0,2,5,1,3,4];let s=Array.from({length:6*N*N},(_,i)=>map[Math.floor(i/(N*N))]);
+  for(let i=0;i<25;i++)s=applyMove(s,N,FACES[Math.random()*6|0]+['',"2","'"][Math.random()*3|0]);
+  st=s;raw.fill(null);man.fill(true);sol=null;$('sol').hidden=true;msg('');render();save()};
+$('n2').onclick=()=>N!==2&&reset(2);$('n3').onclick=()=>N!==3&&reset(3);
+// ---- solving
+const solvedOk=s=>[0,1,2,3,4,5].every(f=>new Set(s.slice(f*N*N,(f+1)*N*N)).size===1);
+$('go').onclick=()=>{const r=colorsToLetters(st,N);if(r.err)return msg(r.err,true);const cu=toCubies(r.letters,N);if(cu.err)return msg(cu.err,true);
+  if(solvedOk(st))return msg('A kocka már ki van rakva.');
+  if(N===3&&!window.Cube)return msg('A 3×3-as megoldó nem töltődött be. Ehhez internet kell, próbáld újratölteni az oldalt.',true);
+  msg(N===3&&!cubeReady?'Megoldótáblák építése (első alkalommal pár másodperc)…':'Számolás…');$('go').disabled=true;
+  setTimeout(()=>{try{let mv;
+    if(N===2)mv=solve2(cu.cp,cu.co);else{if(!cubeReady){Cube.initSolver();cubeReady=true}mv=parseMoves(Cube.fromString(r.letters.join('')).solve())}
+    const states=[st.slice()];(mv||[]).forEach(m=>states.push(applyMove(states[states.length-1],N,m)));
+    if(!mv||!solvedOk(states[states.length-1]))throw 0;
+    sol={mv,states};step=0;$('sol').hidden=false;msg(`Megvan: ${mv.length} lépés.`);showStep();$('sol').scrollIntoView({behavior:'smooth',block:'start'})}
+  catch(e){msg('Nem sikerült megoldást találni. Ellenőrizd a színeket.',true)}$('go').disabled=false},40)};
+const XPL=m=>{const k=m[1]==='2'?2:m[1]==="'"?3:1,D={R:['a jobb oldali réteg elöl felfelé fordul','a jobb oldali réteg elöl lefelé fordul'],
+  L:['a bal oldali réteg elöl lefelé fordul','a bal oldali réteg elöl felfelé fordul'],U:['a felső réteg balra fordul (elölről nézve)','a felső réteg jobbra fordul (elölről nézve)'],
+  D:['az alsó réteg jobbra fordul (elölről nézve)','az alsó réteg balra fordul (elölről nézve)'],F:['az elülső lap az óramutató irányába fordul','az elülső lap az óramutatóval szemben fordul'],
+  B:['a hátsó lap elölről nézve az óramutatóval szemben fordul','a hátsó lap elölről nézve az óramutató irányába fordul']}[m[0]];
+  const t=(k===3?D[1]:D[0]);return t[0].toUpperCase()+t.slice(1)+(k===2?' – fél fordulat (180°), mindegy, merre.':' – negyed fordulat.')};
+const AX={U:[0,1,0],D:[0,-1,0],R:[1,0,0],L:[-1,0,0],F:[0,0,1],B:[0,0,-1]};
+const rod=(a,t,v)=>{const c=Math.cos(t),s=Math.sin(t),d=a[0]*v[0]+a[1]*v[1]+a[2]*v[2],x=[a[1]*v[2]-a[2]*v[1],a[2]*v[0]-a[0]*v[2],a[0]*v[1]-a[1]*v[0]];return v.map((q,i)=>q*c+x[i]*s+a[i]*d*(1-c))};
+// clockwise-from-that-face = rotation by -90deg about the outward axis
+const ang=m=>-Math.PI/2*(m[1]==='2'?2:m[1]==="'"?-1:1);
+function draw(svg,s,view,m,th,arrow){const g=geom(N),T=view?p=>[-p[1],-p[0],-p[2]]:p=>p,vis=n=>n[0]+n[1]+n[2]>.01;
+  const P=([x,y,z])=>((x-z)*.866).toFixed(3)+','+((x+z)*.5-y).toFixed(3);
+  const a=m?AX[m[0]]:null,ai=a?a.findIndex(v=>v):0,sg=a?a[ai]:1,R=(p,on)=>on&&th?rod(a,th,p):p;
+  const poly=(pts,fill,sw)=>`<polygon points="${pts.map(P).join(' ')}" fill="${fill}" stroke="#111" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  const box=(lo,hi,on)=>{let o='';for(let d=0;d<3;d++)for(const sd of[-1,1]){const n=[0,0,0];n[d]=sd;if(!vis(T(R(n,on))))continue;
+    const[u,v]=[0,1,2].filter(k=>k!==d),c=[[lo,lo],[hi,lo],[hi,hi],[lo,hi]].map(([x,y],k)=>{const p=[0,0,0];p[d]=sd>0?hi[d]:lo[d];p[u]=[lo[u],hi[u],hi[u],lo[u]][k];p[v]=[lo[v],lo[v],hi[v],hi[v]][k];return T(R(p,on))});
+    o+=poly(c,'#111',.1)}return o};
+  const stick=on=>{let o='';g.pos.forEach((p,i)=>{if(!!(m&&g.layer[m[0]][i])!==on)return;const n=g.nrm[i];if(!vis(T(R(n,on))))return;
+    const ax=n.findIndex(v=>v),[e1,e2]=[0,1,2].filter(k=>k!==ax).map(k=>[0,1,2].map(j=>j===k?1:0));
+    o+=poly([[1,1],[1,-1],[-1,-1],[-1,1]].map(([x,y])=>T(R(p.map((v,d)=>v+.84*(x*e1[d]+y*e2[d])+.02*n[d]),on))),s[i]>=0?PAL[s[i]].h:'#888',.1)});return o};
+  const lo=[-N,-N,-N],hi=[N,N,N];let out='';
+  if(!m)out=box(lo,hi,false)+stick(false);else{const sl=[lo.slice(),hi.slice()],rs=[lo.slice(),hi.slice()];
+    if(sg>0){sl[0][ai]=N-2;rs[1][ai]=N-2}else{sl[1][ai]=-N+2;rs[0][ai]=-N+2}
+    const A=box(rs[0],rs[1],false)+stick(false),B=box(sl[0],sl[1],true)+stick(true),ta=T(a);out=(ta[0]+ta[1]+ta[2]>0)?A+B:B+A}
+  if(m&&arrow&&vis(T(a))){const r=.5*N,K2=N/2,c=a.map(v=>v*(N+.06)),e1=[0,1,2].map(j=>j===(ai+1)%3?1:0),dir=ang(m)<0?-1:1,
+    e2=rod(a,Math.sign(ang(m))*Math.PI/2,e1),sw=1.35*Math.PI,q0=-sw/2,pts=[];
+    for(let t=0;t<=1.0001;t+=.05){const q=q0+t*sw;pts.push(T(c.map((v,d)=>v+r*(Math.cos(q)*e1[d]+Math.sin(q)*e2[d]))))}
+    const q=q0+sw,tip=T(c.map((v,d)=>v+r*(Math.cos(q)*e1[d]+Math.sin(q)*e2[d]))),tg=c.map((_,d)=>-Math.sin(q)*e1[d]+Math.cos(q)*e2[d]),
+      nr=c.map((_,d)=>Math.cos(q)*e1[d]+Math.sin(q)*e2[d]),h=.36*N;
+    const head=[tip.map((v,d)=>v+0),T(c.map((v,d)=>v+r*nr[d]-h*tg[d]+h*.7*nr[d])),T(c.map((v,d)=>v+r*nr[d]-h*tg[d]-h*.7*nr[d]))];
+    const tipP=T(c.map((v,d)=>v+r*nr[d]+h*.35*tg[d]));head[0]=tipP;
+    const path='M'+pts.slice(0,-2).map(P).join(' L');
+    out+=`<path d="${path}" fill="none" stroke="#111" stroke-width="${.6*K2}" stroke-linecap="round"/><path d="${path}" fill="none" stroke="#fff" stroke-width="${.34*K2}" stroke-linecap="round"/>`+
+      `<polygon points="${head.map(P).join(' ')}" fill="#fff" stroke="#111" stroke-width="${.14*K2}" stroke-linejoin="round"/>`}
+  const w=1.8*N,hh=2.15*N;svg.setAttribute('viewBox',`${-w} ${-hh} ${2*w} ${2*hh}`);svg.innerHTML=out}
+let anim=null;const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function paint(th,arrow){const{mv,states}=sol,m=mv[step];draw($('isoA'),states[step],0,m,th,arrow);draw($('isoB'),states[step],1,m,th,arrow)}
+function turn(done){const m=sol.mv[step];if(!m||anim)return;const tgt=ang(m),dur=RM?0:(m[1]==='2'?1100:750),t0=performance.now();
+  const f=now=>{const u=dur?Math.min(1,(now-t0)/dur):1,e=u<.5?2*u*u:1-(-2*u+2)**2/2;paint(tgt*e,false);if(u<1)anim=requestAnimationFrame(f);else{anim=null;done()}};anim=requestAnimationFrame(f)}
+function showStep(){const{mv}=sol,m=mv[step];paint(0,true);
+  $('cnt').textContent=step<mv.length?`${step+1}. lépés / ${mv.length}`:`${mv.length} lépés kész`;$('mv').textContent=m||'Kész';
+  $('ex').textContent=m?XPL(m):'A kocka kirakva.';$('prev').disabled=step===0;$('next').disabled=step>=mv.length;$('again').disabled=step>=mv.length;
+  $('chips').innerHTML=mv.map((x,i)=>`<button data-i="${i}" class="${i<step?'done':i===step?'cur':''}">${x}</button>`).join('')}
+$('next').onclick=()=>{if(step<sol.mv.length&&!anim)turn(()=>{step++;showStep()})};
+$('again').onclick=()=>{if(!anim)turn(()=>setTimeout(()=>{if(!anim)showStep()},500))};
+$('prev').onclick=()=>{if(step>0&&!anim){step--;showStep()}};$('rst').onclick=()=>{if(!anim){step=0;showStep()}};
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&!anim){step=+b.dataset.i;showStep()}});
+document.addEventListener('keydown',e=>{if(!sol||$('ed').classList.contains('on'))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+if(!load())reset(3);else render();
+}</script><script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script></body></html>
